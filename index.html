@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINETalk 管理画面 - トーク・ID・ブロック管理</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F4F6F8;
+      color: #111827;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: fadeSlideUp 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-[#2A303C] text-white px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-sm">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-[#06C755] flex items-center justify-center font-bold shadow shrink-0">
+        <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-base sm:text-lg font-bold truncate">LINETalk 管理コンソール</h1>
+        <p class="text-[11px] text-gray-300 truncate">トークルーム・ID・ブロックの一元管理（同一オリジン同期対応）</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-export-json" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">JSON書き出し</span>
+      </button>
+      <label class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">読み込み</span>
+        <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+      </label>
+      <button id="btn-refresh-data" class="p-2 rounded-lg bg-[#06C755] hover:bg-[#05B34C] text-white transition" title="最新データに更新">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-gray-500 text-xs font-medium">
+          <span>トークルーム数</span>
+          <i data-lucide="message-square" class="w-4 h-4 text-[#06C755]"></i>
+        </div>
+        <p id="kpi-rooms" class="text-2xl font-bold text-gray-900 mt-1.5">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-gray-500 text-xs font-medium">
+          <span>総メッセージ数</span>
+          <i data-lucide="messages-square" class="w-4 h-4 text-blue-500"></i>
+        </div>
+        <p id="kpi-messages" class="text-2xl font-bold text-gray-900 mt-1.5">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-gray-500 text-xs font-medium">
+          <span>登録済みID</span>
+          <i data-lucide="users" class="w-4 h-4 text-purple-500"></i>
+        </div>
+        <p id="kpi-users" class="text-2xl font-bold text-gray-900 mt-1.5">0</p>
+        <p id="kpi-online-sub" class="text-[11px] text-[#05B34C] font-medium mt-0.5">オンライン 0人</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-gray-500 text-xs font-medium">
+          <span>ブロック中ID</span>
+          <i data-lucide="ban" class="w-4 h-4 text-red-500"></i>
+        </div>
+        <p id="kpi-blocked" class="text-2xl font-bold text-red-600 mt-1.5">0</p>
+      </div>
+    </section>
+
+    <!-- Section Tabs -->
+    <div class="flex items-center gap-2 border-b border-gray-200 overflow-x-auto">
+      <button data-tab="rooms" class="admin-tab px-4 py-2.5 text-sm font-bold border-b-2 border-[#06C755] text-[#06C755] whitespace-nowrap">トークルーム管理</button>
+      <button data-tab="users" class="admin-tab px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">ID・ユーザー管理</button>
+      <button data-tab="blocks" class="admin-tab px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">ブロック管理</button>
+    </div>
+
+    <!-- TAB 1: Rooms Management -->
+    <section id="panel-rooms" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="relative flex-1 max-w-sm">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="search-rooms" type="text" placeholder="ルーム名・IDで検索" class="w-full pl-9 pr-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <button id="btn-open-add-room" class="px-4 py-2 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>トークを追加</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-200 text-[11px] font-bold text-gray-500 uppercase">
+                <th class="px-4 py-3">トークルーム</th>
+                <th class="px-4 py-3">ルームID</th>
+                <th class="px-4 py-3">メッセージ数</th>
+                <th class="px-4 py-3">状態</th>
+                <th class="px-4 py-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="rooms-table-body" class="divide-y divide-gray-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Users / IDs Management -->
+    <section id="panel-users" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="relative flex-1 max-w-sm">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="search-users" type="text" placeholder="ユーザー名・IDで検索" class="w-full pl-9 pr-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <button id="btn-open-add-user" class="px-4 py-2 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition shrink-0">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>IDを追加</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-200 text-[11px] font-bold text-gray-500 uppercase">
+                <th class="px-4 py-3">ユーザー</th>
+                <th class="px-4 py-3">フレンドID</th>
+                <th class="px-4 py-3">ステータス</th>
+                <th class="px-4 py-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="users-table-body" class="divide-y divide-gray-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Block Management -->
+    <section id="panel-blocks" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm">
+        <h2 class="text-sm font-bold text-gray-900 mb-3">IDを指定してブロック追加</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="block-id-input" type="text" placeholder="ブロックするID（例：lt-4821-abc）" class="px-3.5 py-2 border border-gray-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-400/40" />
+          <input id="block-reason-input" type="text" placeholder="理由メモ（任意：スパム・迷惑行為など）" class="px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-400/40" />
+          <button id="btn-add-block" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="ban" class="w-4 h-4"></i>
+            <span>ブロックする</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-200 text-[11px] font-bold text-gray-500 uppercase">
+                <th class="px-4 py-3">対象ID / 名前</th>
+                <th class="px-4 py-3">理由メモ</th>
+                <th class="px-4 py-3">ブロック日時</th>
+                <th class="px-4 py-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="blocks-table-body" class="divide-y divide-gray-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add/Edit Room Modal -->
+  <div id="modal-room" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 id="modal-room-title" class="font-bold text-gray-900">トークルームを追加</h3>
+        <button id="btn-close-room-modal" class="p-1 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">ルーム名</label>
+          <input id="form-room-name" type="text" placeholder="例：連絡用グループ" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">説明</label>
+          <input id="form-room-bio" type="text" placeholder="例：お知らせや雑談用" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">アイコンカラー</label>
+          <div id="room-color-picker" class="flex items-center gap-2"></div>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+          <input id="form-room-pinned" type="checkbox" class="w-4 h-4 accent-[#06C755]" />
+          <span>上部にピン留めする</span>
+        </label>
+      </div>
+      <div class="px-5 py-3.5 bg-gray-50 flex justify-end gap-2">
+        <button id="btn-cancel-room-modal" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-200/70 transition">キャンセル</button>
+        <button id="btn-save-room" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#06C755] hover:bg-[#05B34C] text-white transition">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Messages Inspector Modal -->
+  <div id="modal-messages" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col max-h-[82vh]">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="modal-msgs-title" class="font-bold text-gray-900">メッセージ一覧</h3>
+          <p id="modal-msgs-sub" class="text-xs text-gray-500"></p>
+        </div>
+        <button id="btn-close-msgs-modal" class="p-1 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-msgs-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-gray-50"></div>
+      <div class="px-5 py-3 bg-white border-t border-gray-100 flex justify-between items-center shrink-0">
+        <button id="btn-clear-all-room-msgs" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition">このルームの履歴を全削除</button>
+        <button id="btn-done-msgs-modal" class="px-4 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-semibold">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit User ID Modal -->
+  <div id="modal-user" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 id="modal-user-title" class="font-bold text-gray-900">ユーザーIDを登録</h3>
+        <button id="btn-close-user-modal" class="p-1 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">ニックネーム</label>
+          <input id="form-user-name" type="text" placeholder="例：田中 美咲" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">フレンドID（空欄で自動発行）</label>
+          <input id="form-user-id" type="text" placeholder="例：lt-4821-abc" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1.5">アイコンカラー</label>
+          <div id="user-color-picker" class="flex items-center gap-2"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-gray-50 flex justify-end gap-2">
+        <button id="btn-cancel-user-modal" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-200/70 transition">キャンセル</button>
+        <button id="btn-save-user" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#06C755] hover:bg-[#05B34C] text-white transition">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm shadow-xl p-5 space-y-4">
+      <h3 id="confirm-title" class="font-bold text-gray-900">削除の確認</h3>
+      <p id="confirm-desc" class="text-sm text-gray-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100">キャンセル</button>
+        <button id="btn-confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-box" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900/90 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg z-50 toast-anim pointer-events-none"></div>
+
+  <script>
+    (() => {
+      const SHARED_STORAGE_KEY = 'linetalk_shared_rooms_v2';
+      const PRESENCE_KEY = 'linetalk_presence_v2';
+      const DIRECTORY_KEY = 'linetalk_user_directory_v2';
+      const BLOCKED_KEY = 'linetalk_blocked_ids_v1';
+      const CHANNEL_NAME = 'linetalk_realtime_channel_v2';
+
+      const COLORS = ['#06C755', '#3B82F6', '#EC4899', '#F59E0B', '#8B5CF6', '#EF4444', '#14B8A6'];
+
+      let activeTab = 'rooms';
+      let rooms = [];
+      let directory = {};
+      let presence = {};
+      let blockedList = []; // [{ id, name, reason, blockedAt }]
+
+      let editingRoomId = null;
+      let selectedRoomColor = COLORS[0];
+      let inspectingRoomId = null;
+
+      let editingUserId = null;
+      let selectedUserColor = COLORS[1];
+
+      let confirmCallback = null;
+
+      let bc = null;
+      try {
+        bc = new BroadcastChannel(CHANNEL_NAME);
+        bc.onmessage = () => reloadAndRender();
+      } catch (e) {}
+
+      window.addEventListener('storage', () => reloadAndRender());
+
+      function notifyChatTabs(type = 'ROOMS_UPDATED') {
+        if (!bc) return;
+        try { bc.postMessage({ type, senderId: 'admin_console' }); } catch (e) {}
+      }
+
+      function makeIssuedToken(id) {
+        let h = 2166136261;
+        const raw = 'LINETALK_ISSUED_SECRET_' + id;
+        for (let i = 0; i < raw.length; i++) {
+          h ^= raw.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0).toString(36);
+      }
+
+      function copyLoginUrl(u) {
+        const base = window.location.href.replace(/[^/]*$/, 'line_chat.html');
+        const token = makeIssuedToken(u.id);
+        const url = `${base}?login=${encodeURIComponent(u.id)}&n=${encodeURIComponent(u.name || u.id)}&c=${encodeURIComponent(u.color || '#06C755')}&k=${token}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => showToast('ログインURLをコピーしました')).catch(() => {});
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); showToast('ログインURLをコピーしました'); } catch (e) {}
+          ta.remove();
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        box.textContent = msg;
+        box.classList.remove('hidden');
+        clearTimeout(box._timer);
+        box._timer = setTimeout(() => box.classList.add('hidden'), 2400);
+      }
+
+      function getDefaultRooms() {
+        return [
+          {
+            id: 'room_lobby',
+            name: 'みんなの雑談ルーム',
+            initial: '雑',
+            color: '#06C755',
+            bio: '別タブで開いたメンバー全員で話せるロビーです',
+            pinned: true,
+            muted: false,
+            messages: []
+          },
+          {
+            id: 'room_project',
+            name: 'プロジェクト連絡',
+            initial: '連',
+            color: '#3B82F6',
+            bio: '作業連絡や相談用のトークルーム',
+            pinned: false,
+            muted: false,
+            messages: []
+          }
+        ];
+      }
+
+      function loadAll() {
+        try {
+          const rRaw = localStorage.getItem(SHARED_STORAGE_KEY);
+          rooms = rRaw ? JSON.parse(rRaw) : getDefaultRooms();
+          if (!Array.isArray(rooms)) rooms = getDefaultRooms();
+        } catch (e) { rooms = getDefaultRooms(); }
+
+        try {
+          const dRaw = localStorage.getItem(DIRECTORY_KEY);
+          directory = dRaw ? JSON.parse(dRaw) : {};
+        } catch (e) { directory = {}; }
+
+        try {
+          const pRaw = localStorage.getItem(PRESENCE_KEY);
+          const pMap = pRaw ? JSON.parse(pRaw) : {};
+          const now = Date.now();
+          presence = {};
+          Object.keys(pMap).forEach(k => {
+            if (now - (pMap[k].lastSeen || 0) < 15000) presence[k] = pMap[k];
+          });
+        } catch (e) { presence = {}; }
+
+        try {
+          const bRaw = localStorage.getItem(BLOCKED_KEY);
+          blockedList = bRaw ? JSON.parse(bRaw) : [];
+          if (!Array.isArray(blockedList)) blockedList = [];
+        } catch (e) { blockedList = []; }
+      }
+
+      function saveRooms() {
+        try { localStorage.setItem(SHARED_STORAGE_KEY, JSON.stringify(rooms)); } catch (e) {}
+        notifyChatTabs('ROOMS_UPDATED');
+      }
+
+      function saveDirectory() {
+        try { localStorage.setItem(DIRECTORY_KEY, JSON.stringify(directory)); } catch (e) {}
+        notifyChatTabs('PRESENCE_UPDATED');
+      }
+
+      function saveBlocks() {
+        try { localStorage.setItem(BLOCKED_KEY, JSON.stringify(blockedList)); } catch (e) {}
+        notifyChatTabs('BLOCKS_UPDATED');
+      }
+
+      function openConfirm(title, desc, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-desc').textContent = desc;
+        confirmCallback = onConfirm;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function renderKPIs() {
+        const totalMsgs = rooms.reduce((sum, r) => sum + (r.messages ? r.messages.length : 0), 0);
+        const mergedUsers = getMergedUsers();
+        const onlineCount = Object.keys(presence).length;
+
+        document.getElementById('kpi-rooms').textContent = rooms.length;
+        document.getElementById('kpi-messages').textContent = totalMsgs;
+        document.getElementById('kpi-users').textContent = mergedUsers.length;
+        document.getElementById('kpi-online-sub').textContent = `オンライン ${onlineCount}人`;
+        document.getElementById('kpi-blocked').textContent = blockedList.length;
+      }
+
+      function getMergedUsers() {
+        const map = { ...directory };
+        Object.values(presence).forEach(u => {
+          if (u && u.id) map[u.id] = { id: u.id, handle: u.handle || u.id, name: u.name, color: u.color || '#06C755' };
+        });
+        return Object.values(map);
+      }
+
+      function renderRoomsTable() {
+        const tbody = document.getElementById('rooms-table-body');
+        const q = (document.getElementById('search-rooms').value || '').trim().toLowerCase();
+        const filtered = rooms.filter(r => !q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
+
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-gray-400 text-sm">トークルームがありません</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(r => {
+          const msgCount = r.messages ? r.messages.length : 0;
+          return `
+            <tr class="hover:bg-gray-50/70 transition">
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0" style="background-color:${escapeHtml(r.color || '#06C755')}">
+                    ${escapeHtml(r.initial || r.name.slice(0, 1))}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-gray-900 truncate">${escapeHtml(r.name)}</p>
+                    <p class="text-xs text-gray-400 truncate max-w-[220px]">${escapeHtml(r.bio || '')}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3 font-mono text-xs text-gray-500">${escapeHtml(r.id)}</td>
+              <td class="px-4 py-3">
+                <button data-room-id="${escapeHtml(r.id)}" class="btn-inspect-msgs px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition">
+                  ${msgCount}件を確認
+                </button>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-1.5">
+                  ${r.pinned ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[#05B34C] text-[11px] font-semibold">ピン留め</span>' : '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[11px]">通常</span>'}
+                </div>
+              </td>
+              <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                <button data-room-id="${escapeHtml(r.id)}" class="btn-edit-room px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700">編集</button>
+                <button data-room-id="${escapeHtml(r.id)}" class="btn-delete-room px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-600">削除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.btn-inspect-msgs').forEach(b => {
+          b.addEventListener('click', () => openMessagesModal(b.dataset.roomId));
+        });
+        tbody.querySelectorAll('.btn-edit-room').forEach(b => {
+          b.addEventListener('click', () => openRoomModal(b.dataset.roomId));
+        });
+        tbody.querySelectorAll('.btn-delete-room').forEach(b => {
+          b.addEventListener('click', () => {
+            const target = rooms.find(x => x.id === b.dataset.roomId);
+            if (!target) return;
+            openConfirm('トークルームを削除', `「${target.name}」と中のメッセージをすべて削除しますか？`, () => {
+              rooms = rooms.filter(x => x.id !== target.id);
+              saveRooms();
+              reloadAndRender();
+              showToast(`「${target.name}」を削除しました`);
+            });
+          });
+        });
+      }
+
+      function renderUsersTable() {
+        const tbody = document.getElementById('users-table-body');
+        const q = (document.getElementById('search-users').value || '').trim().toLowerCase();
+        const users = getMergedUsers().filter(u => !q || (u.name || '').toLowerCase().includes(q) || (u.id || '').toLowerCase().includes(q));
+
+        if (!users.length) {
+          tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400 text-sm">登録されたユーザーIDがありません</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = users.map(u => {
+          const isOnline = Boolean(presence[u.id]);
+          const isBlocked = blockedList.some(b => b.id === u.id);
+          return `
+            <tr class="hover:bg-gray-50/70 transition">
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0" style="background-color:${escapeHtml(u.color || '#3B82F6')}">
+                    ${escapeHtml((u.name || '?').slice(0, 1))}
+                  </div>
+                  <span class="font-semibold text-gray-900">${escapeHtml(u.name)}</span>
+                </div>
+              </td>
+              <td class="px-4 py-3 font-mono text-xs text-gray-600">${escapeHtml(u.handle || u.id)}</td>
+              <td class="px-4 py-3">
+                ${isBlocked
+                  ? '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-bold">ブロック中</span>'
+                  : (isOnline
+                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-[#05B34C] text-[11px] font-bold">オンライン</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[11px]">オフライン</span>')}
+              </td>
+              <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                <button data-uid="${escapeHtml(u.id)}" class="btn-copy-login-url px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700">ログインURL</button>
+                <button data-uid="${escapeHtml(u.id)}" class="btn-edit-user px-2.5 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700">編集</button>
+                <button data-uid="${escapeHtml(u.id)}" class="btn-toggle-block px-2.5 py-1.5 rounded-lg ${isBlocked ? 'bg-emerald-50 text-[#05B34C] hover:bg-emerald-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'} text-xs font-semibold">
+                  ${isBlocked ? '解除' : 'ブロック'}
+                </button>
+                <button data-uid="${escapeHtml(u.id)}" class="btn-delete-user px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-600">削除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.btn-copy-login-url').forEach(b => {
+          b.addEventListener('click', () => {
+            const u = users.find(x => x.id === b.dataset.uid);
+            if (u) copyLoginUrl(u);
+          });
+        });
+        tbody.querySelectorAll('.btn-edit-user').forEach(b => {
+          b.addEventListener('click', () => openUserModal(b.dataset.uid));
+        });
+        tbody.querySelectorAll('.btn-toggle-block').forEach(b => {
+          b.addEventListener('click', () => {
+            const uid = b.dataset.uid;
+            const user = users.find(x => x.id === uid);
+            const exists = blockedList.some(x => x.id === uid);
+            if (exists) {
+              blockedList = blockedList.filter(x => x.id !== uid);
+              showToast(`${user ? user.name : uid} のブロックを解除しました`);
+            } else {
+              blockedList.unshift({
+                id: uid,
+                name: user ? user.name : uid,
+                reason: '管理画面からブロック',
+                blockedAt: new Date().toLocaleString('ja-JP')
+              });
+              showToast(`${user ? user.name : uid} をブロックしました`);
+            }
+            saveBlocks();
+            reloadAndRender();
+          });
+        });
+        tbody.querySelectorAll('.btn-delete-user').forEach(b => {
+          b.addEventListener('click', () => {
+            const uid = b.dataset.uid;
+            const user = users.find(x => x.id === uid);
+            openConfirm('ユーザーIDを削除', `「${user ? user.name : uid}」(${uid}) をディレクトリから削除しますか？`, () => {
+              delete directory[uid];
+              saveDirectory();
+              reloadAndRender();
+              showToast('IDを削除しました');
+            });
+          });
+        });
+      }
+
+      function renderBlocksTable() {
+        const tbody = document.getElementById('blocks-table-body');
+        if (!blockedList.length) {
+          tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400 text-sm">ブロック中のIDはありません</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = blockedList.map(b => `
+          <tr class="hover:bg-gray-50/70">
+            <td class="px-4 py-3">
+              <p class="font-semibold text-gray-900">${escapeHtml(b.name || b.id)}</p>
+              <p class="font-mono text-xs text-gray-500">${escapeHtml(b.id)}</p>
+            </td>
+            <td class="px-4 py-3 text-gray-600 text-xs">${escapeHtml(b.reason || '—')}</td>
+            <td class="px-4 py-3 text-gray-400 text-xs">${escapeHtml(b.blockedAt || '')}</td>
+            <td class="px-4 py-3 text-right">
+              <button data-bid="${escapeHtml(b.id)}" class="btn-unblock px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#05B34C] text-xs font-semibold">ブロック解除</button>
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('.btn-unblock').forEach(b => {
+          b.addEventListener('click', () => {
+            blockedList = blockedList.filter(x => x.id !== b.dataset.bid);
+            saveBlocks();
+            reloadAndRender();
+            showToast('ブロックを解除しました');
+          });
+        });
+      }
+
+      function renderColorOptions(containerId, current, onPick) {
+        const wrap = document.getElementById(containerId);
+        wrap.innerHTML = COLORS.map(c => `
+          <button type="button" data-color="${c}" class="w-7 h-7 rounded-full border-2 transition ${current === c ? 'border-gray-900 scale-110' : 'border-transparent'}" style="background-color:${c}"></button>
+        `).join('');
+        wrap.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => onPick(btn.dataset.color));
+        });
+      }
+
+      function openRoomModal(roomId = null) {
+        editingRoomId = roomId;
+        const room = roomId ? rooms.find(r => r.id === roomId) : null;
+        document.getElementById('modal-room-title').textContent = room ? 'トークルームを編集' : 'トークルームを追加';
+        document.getElementById('form-room-name').value = room ? room.name : '';
+        document.getElementById('form-room-bio').value = room ? (room.bio || '') : '';
+        document.getElementById('form-room-pinned').checked = room ? Boolean(room.pinned) : false;
+        selectedRoomColor = room ? (room.color || COLORS[0]) : COLORS[0];
+        renderColorOptions('room-color-picker', selectedRoomColor, c => {
+          selectedRoomColor = c;
+          renderColorOptions('room-color-picker', selectedRoomColor, arguments.callee);
+        });
+        document.getElementById('modal-room').classList.remove('hidden');
+        document.getElementById('form-room-name').focus();
+      }
+
+      function openMessagesModal(roomId) {
+        inspectingRoomId = roomId;
+        const room = rooms.find(r => r.id === roomId);
+        if (!room) return;
+        document.getElementById('modal-msgs-title').textContent = `${room.name} のメッセージ`;
+        document.getElementById('modal-msgs-sub').textContent = `全 ${(room.messages || []).length} 件`;
+
+        const list = document.getElementById('modal-msgs-list');
+        if (!room.messages || !room.messages.length) {
+          list.innerHTML = `<p class="text-center text-xs text-gray-400 py-8">メッセージはありません</p>`;
+        } else {
+          list.innerHTML = room.messages.map(m => `
+            <div class="bg-white rounded-xl p-3 border border-gray-200/80 flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="font-bold text-gray-900">${escapeHtml(m.senderName || '不明')}</span>
+                  <span class="text-gray-400">${escapeHtml(m.date || '')} ${escapeHtml(m.time || '')}</span>
+                </div>
+                <p class="text-sm text-gray-700 mt-1 break-words">${m.type === 'sticker' ? '[スタンプ]' : m.type === 'image' ? '[画像]' : escapeHtml(m.text || '')}</p>
+              </div>
+              <button data-mid="${escapeHtml(m.id)}" class="btn-del-single-msg p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 shrink-0" title="このメッセージを削除">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `).join('');
+
+          list.querySelectorAll('.btn-del-single-msg').forEach(b => {
+            b.addEventListener('click', () => {
+              room.messages = room.messages.filter(m => m.id !== b.dataset.mid);
+              saveRooms();
+              openMessagesModal(roomId);
+              reloadAndRender();
+              showToast('メッセージを削除しました');
+            });
+          });
+        }
+        document.getElementById('modal-messages').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openUserModal(uid = null) {
+        editingUserId = uid;
+        const user = uid ? getMergedUsers().find(u => u.id === uid) : null;
+        document.getElementById('modal-user-title').textContent = user ? 'ユーザーIDを編集' : 'ユーザーIDを登録';
+        document.getElementById('form-user-name').value = user ? user.name : '';
+        document.getElementById('form-user-id').value = user ? (user.handle || user.id) : '';
+        document.getElementById('form-user-id').disabled = Boolean(user);
+        selectedUserColor = user ? (user.color || COLORS[1]) : COLORS[1];
+        renderColorOptions('user-color-picker', selectedUserColor, c => {
+          selectedUserColor = c;
+          renderColorOptions('user-color-picker', selectedUserColor, arguments.callee);
+        });
+        document.getElementById('modal-user').classList.remove('hidden');
+        document.getElementById('form-user-name').focus();
+      }
+
+      function reloadAndRender() {
+        loadAll();
+        renderKPIs();
+        renderRoomsTable();
+        renderUsersTable();
+        renderBlocksTable();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Tab Switching
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          document.querySelectorAll('.admin-tab').forEach(t => {
+            const on = t.dataset.tab === activeTab;
+            t.className = `admin-tab px-4 py-2.5 text-sm whitespace-nowrap border-b-2 ${on ? 'font-bold border-[#06C755] text-[#06C755]' : 'font-medium border-transparent text-gray-500 hover:text-gray-800'}`;
+          });
+          ['rooms', 'users', 'blocks'].forEach(p => {
+            document.getElementById('panel-' + p).classList.toggle('hidden', p !== activeTab);
+          });
+        });
+      });
+
+      // Listeners
+      document.getElementById('search-rooms').addEventListener('input', renderRoomsTable);
+      document.getElementById('search-users').addEventListener('input', renderUsersTable);
+      document.getElementById('btn-refresh-data').addEventListener('click', () => { reloadAndRender(); showToast('最新データに更新しました'); });
+
+      // Room Modal
+      document.getElementById('btn-open-add-room').addEventListener('click', () => openRoomModal(null));
+      ['btn-close-room-modal', 'btn-cancel-room-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => document.getElementById('modal-room').classList.add('hidden'));
+      });
+      document.getElementById('btn-save-room').addEventListener('click', () => {
+        const name = document.getElementById('form-room-name').value.trim();
+        const bio = document.getElementById('form-room-bio').value.trim();
+        const pinned = document.getElementById('form-room-pinned').checked;
+        if (!name) { showToast('ルーム名を入力してください'); return; }
+
+        if (editingRoomId) {
+          const r = rooms.find(x => x.id === editingRoomId);
+          if (r) {
+            r.name = name;
+            r.initial = name.slice(0, 1);
+            r.bio = bio;
+            r.color = selectedRoomColor;
+            r.pinned = pinned;
+          }
+          showToast('トークルームを更新しました');
+        } else {
+          rooms.unshift({
+            id: 'room_' + Date.now(),
+            name,
+            initial: name.slice(0, 1),
+            color: selectedRoomColor,
+            bio: bio || '管理画面から作成されたルーム',
+            pinned,
+            muted: false,
+            messages: []
+          });
+          showToast(`「${name}」を追加しました`);
+        }
+        saveRooms();
+        document.getElementById('modal-room').classList.add('hidden');
+        reloadAndRender();
+      });
+
+      // Messages Modal
+      ['btn-close-msgs-modal', 'btn-done-msgs-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => document.getElementById('modal-messages').classList.add('hidden'));
+      });
+      document.getElementById('btn-clear-all-room-msgs').addEventListener('click', () => {
+        const room = rooms.find(r => r.id === inspectingRoomId);
+        if (!room) return;
+        openConfirm('履歴を全削除', `「${room.name}」のメッセージをすべて削除しますか？`, () => {
+          room.messages = [];
+          saveRooms();
+          openMessagesModal(inspectingRoomId);
+          reloadAndRender();
+          showToast('履歴を全削除しました');
+        });
+      });
+
+      // User Modal
+      document.getElementById('btn-open-add-user').addEventListener('click', () => openUserModal(null));
+      ['btn-close-user-modal', 'btn-cancel-user-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => document.getElementById('modal-user').classList.add('hidden'));
+      });
+      document.getElementById('btn-save-user').addEventListener('click', () => {
+        const name = document.getElementById('form-user-name').value.trim();
+        let uid = document.getElementById('form-user-id').value.trim();
+        if (!name) { showToast('ニックネームを入力してください'); return; }
+        if (!uid) {
+          uid = 'lt-' + Math.floor(1000 + Math.random() * 9000) + '-' + Math.random().toString(36).slice(2, 5);
+        }
+        const targetId = editingUserId || uid;
+        directory[targetId] = {
+          id: targetId,
+          handle: uid,
+          name,
+          color: selectedUserColor,
+          issued: true
+        };
+        saveDirectory();
+        document.getElementById('modal-user').classList.add('hidden');
+        reloadAndRender();
+        showToast(editingUserId ? 'ユーザー情報を更新しました' : `ID「${uid}」を登録しました`);
+      });
+
+      // Block Add
+      document.getElementById('btn-add-block').addEventListener('click', () => {
+        const id = document.getElementById('block-id-input').value.trim();
+        const reason = document.getElementById('block-reason-input').value.trim();
+        if (!id) { showToast('ブロックするIDを入力してください'); return; }
+        if (blockedList.some(b => b.id === id)) { showToast('そのIDはすでにブロックされています'); return; }
+        const matchedUser = getMergedUsers().find(u => u.id === id || u.handle === id);
+        blockedList.unshift({
+          id: matchedUser ? matchedUser.id : id,
+          name: matchedUser ? matchedUser.name : id,
+          reason: reason || '管理者によるブロック',
+          blockedAt: new Date().toLocaleString('ja-JP')
+        });
+        document.getElementById('block-id-input').value = '';
+        document.getElementById('block-reason-input').value = '';
+        saveBlocks();
+        reloadAndRender();
+        showToast(`${id} をブロックリストに追加しました`);
+      });
+
+      // Confirm Modal
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+        confirmCallback = null;
+      });
+
+      // Export / Import JSON
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const payload = { rooms, directory, blockedList, exportedAt: new Date().toISOString() };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'linetalk_admin_backup.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('バックアップJSONを書き出しました');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (Array.isArray(data.rooms)) { rooms = data.rooms; saveRooms(); }
+            if (data.directory && typeof data.directory === 'object') { directory = data.directory; saveDirectory(); }
+            if (Array.isArray(data.blockedList)) { blockedList = data.blockedList; saveBlocks(); }
+            reloadAndRender();
+            showToast('JSONデータを読み込みました');
+          } catch (err) {
+            showToast('JSONの形式が正しくありません');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Init
+      reloadAndRender();
+    })();
+  </script>
+</body>
+</html>
