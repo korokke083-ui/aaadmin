@@ -46,6 +46,14 @@
         <span class="hidden sm:inline">読み込み</span>
         <input id="input-import-json" type="file" accept="application/json" class="hidden" />
       </label>
+      <button id="btn-open-admin-creds" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition" title="管理者ID・パスワード変更">
+        <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">ID/PW変更</span>
+      </button>
+      <button id="btn-admin-logout" class="px-3 py-1.5 rounded-lg bg-red-500/80 hover:bg-red-600 text-xs font-semibold flex items-center gap-1.5 transition" title="ログアウト">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">ログアウト</span>
+      </button>
       <button id="btn-refresh-data" class="p-2 rounded-lg bg-[#06C755] hover:bg-[#05B34C] text-white transition" title="最新データに更新">
         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
       </button>
@@ -300,6 +308,66 @@
           <p id="qr-modal-login-code" class="text-xs font-mono font-bold text-gray-900 break-all mt-0.5"></p>
         </div>
         <button id="btn-qr-copy-url" type="button" class="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-sm font-semibold transition">ログインURLをコピー</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Gate -->
+  <div id="admin-login-gate" class="fixed inset-0 bg-[#1B2028]/95 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="bg-[#2A303C] px-6 py-6 text-white text-center">
+        <div class="w-12 h-12 rounded-2xl bg-[#06C755] flex items-center justify-center mx-auto mb-3 shadow">
+          <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
+        </div>
+        <h2 class="text-lg font-bold">LINETalk 管理画面ログイン</h2>
+        <p class="text-xs text-gray-300 mt-1">管理者IDとパスワードを入力してください</p>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">管理者ID</label>
+          <input id="admin-login-id" type="text" placeholder="admin" class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">パスワード</label>
+          <input id="admin-login-pw" type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <p id="admin-login-err" class="hidden text-xs text-red-600 font-medium bg-red-50 px-3 py-2 rounded-lg"></p>
+        <button id="btn-admin-login-submit" type="button" class="w-full py-2.5 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-sm font-bold transition shadow-sm">
+          ログイン
+        </button>
+        <p id="admin-default-hint" class="text-[11px] text-gray-400 text-center leading-relaxed">
+          初期設定 — ID: <code class="bg-gray-100 px-1 rounded text-gray-700">admin</code> / PW: <code class="bg-gray-100 px-1 rounded text-gray-700">admin1234</code><br/>（ログイン後に「ID/PW変更」から変更できます）
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Admin Credentials Modal -->
+  <div id="modal-admin-creds" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-bold text-gray-900">管理者ID・パスワード変更</h3>
+        <button id="btn-close-creds-modal" class="p-1 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">新しい管理者ID</label>
+          <input id="creds-new-id" type="text" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">新しいパスワード（6文字以上）</label>
+          <input id="creds-new-pw" type="password" placeholder="新しいパスワード" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">パスワード（確認）</label>
+          <input id="creds-new-pw2" type="password" placeholder="もう一度入力" class="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#06C755]/40" />
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-gray-50 flex justify-end gap-2">
+        <button id="btn-cancel-creds" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-200/70">キャンセル</button>
+        <button id="btn-save-creds" type="button" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#06C755] hover:bg-[#05B34C] text-white">変更を保存</button>
       </div>
     </div>
   </div>
@@ -961,8 +1029,128 @@
         e.target.value = '';
       });
 
+      // Admin Auth (SHA-256 hashed credentials + sessionStorage + brute-force lock)
+      const ADMIN_AUTH_KEY = 'linetalk_admin_auth_v1';
+      const ADMIN_SESSION_KEY = 'linetalk_admin_session_v1';
+      let adminFailCount = 0;
+      let adminLockedUntil = 0;
+
+      async function hashSecret(str) {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('LINETALK_ADMIN_SALT_' + str));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        let h = 2166136261;
+        const raw = 'LINETALK_ADMIN_SALT_' + str;
+        for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return (h >>> 0).toString(16);
+      }
+
+      async function getAdminAuthRecord() {
+        try {
+          const raw = localStorage.getItem(ADMIN_AUTH_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.id && parsed.pwHash) return parsed;
+          }
+        } catch (e) {}
+        const def = { id: 'admin', pwHash: await hashSecret('admin1234'), isDefault: true };
+        try { localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify(def)); } catch (e) {}
+        return def;
+      }
+
+      function updateAdminGateUI(errMsg = '') {
+        let authed = false;
+        try { authed = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1'; } catch (e) {}
+        document.getElementById('admin-login-gate').classList.toggle('hidden', authed);
+        const errEl = document.getElementById('admin-login-err');
+        if (errMsg) {
+          errEl.textContent = errMsg;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.classList.add('hidden');
+        }
+        getAdminAuthRecord().then(rec => {
+          document.getElementById('admin-default-hint').classList.toggle('hidden', !rec.isDefault);
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function handleAdminLogin() {
+        const now = Date.now();
+        if (now < adminLockedUntil) {
+          const sec = Math.ceil((adminLockedUntil - now) / 1000);
+          updateAdminGateUI(`ログイン試行上限に達しました。${sec}秒後に再試行してください`);
+          return;
+        }
+        const idVal = document.getElementById('admin-login-id').value.trim();
+        const pwVal = document.getElementById('admin-login-pw').value;
+        if (!idVal || !pwVal) {
+          updateAdminGateUI('IDとパスワードを入力してください');
+          return;
+        }
+        const rec = await getAdminAuthRecord();
+        const pwHash = await hashSecret(pwVal);
+        if (idVal === rec.id && pwHash === rec.pwHash) {
+          adminFailCount = 0;
+          adminLockedUntil = 0;
+          try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (e) {}
+          document.getElementById('admin-login-pw').value = '';
+          updateAdminGateUI('');
+          reloadAndRender();
+          showToast('管理画面にログインしました');
+        } else {
+          adminFailCount++;
+          if (adminFailCount >= 5) {
+            adminLockedUntil = Date.now() + 30000;
+            adminFailCount = 0;
+            updateAdminGateUI('5回連続で失敗したため、30秒間ロックしました');
+          } else {
+            updateAdminGateUI(`IDまたはパスワードが違います（残り ${5 - adminFailCount}回）`);
+          }
+        }
+      }
+
+      document.getElementById('btn-admin-login-submit').addEventListener('click', handleAdminLogin);
+      ['admin-login-id', 'admin-login-pw'].forEach(id => {
+        document.getElementById(id).addEventListener('keydown', e => {
+          if (e.key === 'Enter') handleAdminLogin();
+        });
+      });
+
+      document.getElementById('btn-admin-logout').addEventListener('click', () => {
+        try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (e) {}
+        updateAdminGateUI('');
+        showToast('ログアウトしました');
+      });
+
+      document.getElementById('btn-open-admin-creds').addEventListener('click', async () => {
+        const rec = await getAdminAuthRecord();
+        document.getElementById('creds-new-id').value = rec.id;
+        document.getElementById('creds-new-pw').value = '';
+        document.getElementById('creds-new-pw2').value = '';
+        document.getElementById('modal-admin-creds').classList.remove('hidden');
+        document.getElementById('creds-new-id').focus();
+      });
+      ['btn-close-creds-modal', 'btn-cancel-creds'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => document.getElementById('modal-admin-creds').classList.add('hidden'));
+      });
+      document.getElementById('btn-save-creds').addEventListener('click', async () => {
+        const newId = document.getElementById('creds-new-id').value.trim();
+        const pw1 = document.getElementById('creds-new-pw').value;
+        const pw2 = document.getElementById('creds-new-pw2').value;
+        if (!newId) { showToast('新しい管理者IDを入力してください'); return; }
+        if (pw1.length < 6) { showToast('パスワードは6文字以上で設定してください'); return; }
+        if (pw1 !== pw2) { showToast('確認用パスワードが一致しません'); return; }
+        const rec = { id: newId, pwHash: await hashSecret(pw1), isDefault: false };
+        try { localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify(rec)); } catch (e) {}
+        document.getElementById('modal-admin-creds').classList.add('hidden');
+        showToast('管理者ID・パスワードを変更しました');
+      });
+
       // Init
       reloadAndRender();
+      updateAdminGateUI();
     })();
   </script>
 </body>
